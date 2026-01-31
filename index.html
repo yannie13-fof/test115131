@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🇻🇳 越南行程並列版 - 增強版</title>
+    <style>
+        :root { 
+            --work-color: #ff4757; --play-color: #2ed573; --bg-color: #f8f9fa;
+            --owner-a: #54a0ff; --owner-b: #a55eea;
+        }
+        body { font-family: -apple-system, sans-serif; background: var(--bg-color); margin: 0; padding: 10px; padding-bottom: 120px; scroll-behavior: smooth; }
+        .header { text-align: center; padding: 15px; background: white; border-radius: 15px; margin-bottom: 15px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        
+        .filter-bar { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+        .filter-btn { padding: 6px 15px; border-radius: 20px; border: 1px solid #ddd; background: #eee; cursor: pointer; font-size: 0.8em; }
+        .filter-btn.active { background: #2f3542; color: white; border-color: #2f3542; }
+
+        /* 新增行程的區塊 */
+        .add-zone { background: #fff; padding: 15px; border-radius: 12px; margin-bottom: 20px; display: none; border: 2px solid #eccc68; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+        .add-zone input, .add-zone select { margin: 5px; padding: 8px; border-radius: 5px; border: 1px solid #ddd; }
+
+        .timeline { max-width: 900px; margin: 0 auto; }
+        .date-group { margin-top: 30px; }
+        .date-title { font-weight: bold; color: #2f3542; background: #fff; border: 1px solid #ddd; display: block; width: fit-content; margin: 0 auto 15px; padding: 5px 20px; border-radius: 25px; font-size: 0.9em; }
+        .is-today-group .date-title { border: 2px solid #2f3542; }
+
+        .row-container { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+        .card { background: white; border-radius: 12px; padding: 15px; width: calc(50% - 15px); min-width: 160px; box-sizing: border-box; box-shadow: 0 2px 4px rgba(0,0,0,0.05); border-top: 5px solid #ccc; position: relative; }
+        @media (max-width: 500px) { .card { width: 100%; } }
+
+        .card.owner-雅雯 { border-top-color: var(--owner-a); }
+        .card.owner-惠雯 { border-top-color: var(--owner-b); }
+        
+        .card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .time { font-family: monospace; font-weight: bold; color: #57606f; }
+        .owner-tag { padding: 2px 8px; border-radius: 4px; color: white; font-size: 0.7em; font-weight: bold; }
+        .tag-雅雯 { background: var(--owner-a); }
+        .tag-惠雯 { background: var(--owner-b); }
+
+        .del-btn { position: absolute; top: -10px; right: -10px; background: red; color: white; border-radius: 50%; width: 20px; height: 20px; border: none; cursor: pointer; display: none; font-size: 12px; }
+
+        .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 0.7em; color: white; margin-top: 5px; }
+        .tag-work { background: var(--work-color); }
+        .tag-play { background: var(--play-color); }
+
+        .today-btn { position: fixed; bottom: 80px; right: 20px; width: 50px; height: 50px; background: #2f3542; color: white; border-radius: 50%; border: none; font-weight: bold; z-index: 1000; cursor: pointer; }
+        .admin-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid #ddd; padding: 15px; display: flex; justify-content: center; gap: 10px; z-index: 2000; }
+        [contenteditable="true"] { outline: 1px dashed #f1c40f; padding: 2px; }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <h2 style="margin:0">🇻🇳 雅雯 & 惠雯 越南在哪裡？</h2>
+    <div class="filter-bar">
+        <button class="filter-btn active" onclick="filter('all')">全部並列</button>
+        <button class="filter-btn" onclick="filter('雅雯')">雅雯</button>
+        <button class="filter-btn" onclick="filter('惠雯')">惠雯</button>
+    </div>
+</div>
+
+<div class="timeline">
+    <div id="addZone" class="add-zone">
+        <strong>➕ 新增行程：</strong><br>
+        <input type="text" id="newDate" placeholder="日期 (例: 2/05)" style="width:80px">
+        <input type="text" id="newTime" placeholder="時間 (例: 14:00)" style="width:80px">
+        <select id="newOwner">
+            <option value="雅雯">雅雯</option>
+            <option value="惠雯">惠雯</option>
+        </select>
+        <input type="text" id="newAct" placeholder="要做什麼？" style="width:120px">
+        <input type="text" id="newLoc" placeholder="在哪裡？" style="width:100px">
+        <button onclick="addItem()" style="background:var(--play-color); color:white; border:none; padding:8px 15px; border-radius:5px;">加入行程</button>
+    </div>
+    
+    <div id="itinerary"></div>
+</div>
+
+<button class="today-btn" onclick="jumpToToday()">TODAY</button>
+
+<div class="admin-bar">
+    <button onclick="toggleEdit()" style="background:#eee; border:1px solid #ccc; padding:8px 15px; border-radius:5px;">⚙️ 編輯/新增模式</button>
+    <button id="saveBtn" onclick="saveData()" style="background:#2f3542; color:white; border:none; padding:8px 15px; border-radius:5px; display:none">💾 儲存所有更動</button>
+</div>
+
+<script>
+    let currentData = JSON.parse(localStorage.getItem('vn_trip_final')) || [
+        { date: "1/31", time: "10:00", owner: "雅雯", activity: "抵達機場 ✈️", location: "新山一" },
+        { date: "1/31", time: "11:00", owner: "惠雯", activity: "換錢 & 買網卡", location: "機場大廳" }
+    ];
+
+    let isEditing = false;
+    let currentFilter = 'all';
+
+    function render() {
+        const container = document.getElementById('itinerary');
+        container.innerHTML = '';
+        const today = new Date();
+        const todayStr = `${today.getMonth() + 1}/${(today.getDate() < 10 ? '0' : '') + today.getDate()}`;
+        
+        // 排序資料：先排日期，再排時間
+        currentData.sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time));
+
+        const dates = [...new Set(currentData.map(item => item.date))];
+        
+        dates.forEach(date => {
+            const dateGroup = document.createElement('div');
+            const isToday = (date.replace(/^0/, '') === todayStr.replace(/^0/, ''));
+            dateGroup.className = `date-group ${isToday ? 'is-today-group' : ''}`;
+            if(isToday) dateGroup.id = 'today-marker';
+            
+            dateGroup.innerHTML = `<div class="date-title">${date}${isToday ? ' (今天)' : ''}</div>`;
+            const rowContainer = document.createElement('div');
+            rowContainer.className = 'row-container';
+            
+            currentData.forEach((item, idx) => {
+                if (item.date !== date) return;
+                if (currentFilter !== 'all' && item.owner !== currentFilter) return;
+                
+                const isWork = item.activity.includes("工作") || item.activity.includes("會議");
+                const card = document.createElement('div');
+                card.className = `card owner-${item.owner}`;
+                card.innerHTML = `
+                    <button class="del-btn" style="display:${isEditing?'block':'none'}" onclick="deleteItem(${idx})">✕</button>
+                    <div class="card-header">
+                        <span class="time" contenteditable="${isEditing}" data-idx="${idx}" data-f="time">${item.time}</span>
+                        <span class="owner-tag tag-${item.owner}">${item.owner}</span>
+                    </div>
+                    <div class="activity" contenteditable="${isEditing}" data-idx="${idx}" data-f="activity">${item.activity}</div>
+                    <div class="location">📍 <span contenteditable="${isEditing}" data-idx="${idx}" data-f="location">${item.location}</span></div>
+                    <span class="tag ${isWork ? 'tag-work' : 'tag-play'}">${isWork ? '工作' : '遊玩'}</span>
+                `;
+                rowContainer.appendChild(card);
+            });
+            dateGroup.appendChild(rowContainer);
+            container.appendChild(dateGroup);
+        });
+    }
+
+    function toggleEdit() {
+        isEditing = !isEditing;
+        document.getElementById('saveBtn').style.display = isEditing ? 'block' : 'none';
+        document.getElementById('addZone').style.display = isEditing ? 'block' : 'none';
+        render();
+    }
+
+    function addItem() {
+        const newItem = {
+            date: document.getElementById('newDate').value,
+            time: document.getElementById('newTime').value,
+            owner: document.getElementById('newOwner').value,
+            activity: document.getElementById('newAct').value,
+            location: document.getElementById('newLoc').value
+        };
+        if(!newItem.date || !newItem.activity) return alert("日期和活動至少要填一下吧～");
+        currentData.push(newItem);
+        render();
+    }
+
+    function deleteItem(idx) {
+        if(confirm("確定要刪除這條行程嗎？")) {
+            currentData.splice(idx, 1);
+            render();
+        }
+    }
+
+    function saveData() {
+        const acts = document.querySelectorAll('[data-f="activity"]');
+        acts.forEach(el => {
+            const i = el.dataset.idx;
+            currentData[i].time = document.querySelector(`[data-idx="${i}"][data-f="time"]`).innerText;
+            currentData[i].activity = el.innerText;
+            currentData[i].location = document.querySelector(`[data-idx="${i}"][data-f="location"]`).innerText;
+        });
+        localStorage.setItem('vn_trip_final', JSON.stringify(currentData));
+        alert("存好囉！家人重新整理網頁後（如果你有 push 到 GitHub）就能看到了。");
+        toggleEdit();
+    }
+
+    function filter(name) {
+        currentFilter = name;
+        document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+        event.currentTarget.classList.add('active');
+        render();
+    }
+
+    function jumpToToday() {
+        const marker = document.getElementById('today-marker');
+        if (marker) marker.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        else alert("今天沒行程，放假啦！");
+    }
+
+    window.onload = render;
+</script>
+</body>
+</html>
